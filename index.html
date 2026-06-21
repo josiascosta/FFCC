@@ -208,9 +208,64 @@
   /* CONFIG */
   .config-aviso { background: #FEF9C3; border: 1px solid #FDE047; border-radius: var(--radius-sm); padding: 12px 14px; font-size: 13px; color: #713F12; margin-bottom: 12px; line-height: 1.5; }
   .config-aviso strong { display: block; margin-bottom: 4px; }
+
+  /* PIN LOCK */
+  .pin-screen {
+    position: fixed; inset: 0; background: var(--header-bg);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    z-index: 9999; padding: 32px 24px;
+  }
+  .pin-screen.hide { display: none; }
+  .pin-logo { font-size: 40px; margin-bottom: 12px; }
+  .pin-title { color: white; font-size: 20px; font-weight: 800; margin-bottom: 4px; }
+  .pin-sub { color: rgba(255,255,255,.45); font-size: 13px; margin-bottom: 36px; }
+  .pin-dots { display: flex; gap: 14px; margin-bottom: 36px; }
+  .pin-dot { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(255,255,255,.3); transition: all .15s; }
+  .pin-dot.filled { background: white; border-color: white; }
+  .pin-dot.erro { background: var(--red); border-color: var(--red); }
+  .pin-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; width: 100%; max-width: 280px; }
+  .pin-btn {
+    background: rgba(255,255,255,.08); border: none; border-radius: 50%;
+    color: white; font-size: 22px; font-weight: 600; font-family: 'Inter',sans-serif;
+    width: 72px; height: 72px; cursor: pointer; transition: background .1s;
+    display: flex; align-items: center; justify-content: center;
+    margin: 0 auto;
+  }
+  .pin-btn:active { background: rgba(255,255,255,.2); }
+  .pin-btn.del { font-size: 18px; }
+  .pin-erro-msg { color: var(--red); font-size: 13px; font-weight: 600; margin-top: 16px; height: 18px; }
 </style>
 </head>
 <body>
+
+<!-- PIN LOCK SCREEN -->
+<div class="pin-screen" id="pinScreen">
+  <div class="pin-logo">💰</div>
+  <div class="pin-title">Financeiro Família</div>
+  <div class="pin-sub">Digite seu PIN de acesso</div>
+  <div class="pin-dots" id="pinDots">
+    <div class="pin-dot" id="pd0"></div>
+    <div class="pin-dot" id="pd1"></div>
+    <div class="pin-dot" id="pd2"></div>
+    <div class="pin-dot" id="pd3"></div>
+    <div class="pin-dot" id="pd4"></div>
+    <div class="pin-dot" id="pd5"></div>
+  </div>
+  <div class="pin-grid">
+    <button class="pin-btn" onclick="pinDigit('1')">1</button>
+    <button class="pin-btn" onclick="pinDigit('2')">2</button>
+    <button class="pin-btn" onclick="pinDigit('3')">3</button>
+    <button class="pin-btn" onclick="pinDigit('4')">4</button>
+    <button class="pin-btn" onclick="pinDigit('5')">5</button>
+    <button class="pin-btn" onclick="pinDigit('6')">6</button>
+    <button class="pin-btn" onclick="pinDigit('7')">7</button>
+    <button class="pin-btn" onclick="pinDigit('8')">8</button>
+    <button class="pin-btn" onclick="pinDigit('9')">9</button>
+    <button class="pin-btn" onclick="pinDigit('0')" style="grid-column:2">0</button>
+    <button class="pin-btn del" onclick="pinDel()" style="grid-column:3">⌫</button>
+  </div>
+  <div class="pin-erro-msg" id="pinErroMsg"></div>
+</div>
 
 <div class="header">
   <div class="header-top">
@@ -347,7 +402,7 @@
 // ============================================================
 // CONFIG — cole aqui a URL do seu Apps Script deploy
 // ============================================================
-const API_URL = 'https://script.google.com/macros/s/AKfycbw14UgN0Ioy11xje-wCK70gpYm4ilUADA6d8uoLpMzDHEjVt8g9KdRfClz44oDboLeX/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbwYaQxgIIcyjpE8GkbxxqmjKjSRmLLZpC-FwoGhMRtH7beN8NkQBeMncr2sDHNi8mzn/exec';
 
 // ============================================================
 // ESTADO
@@ -364,23 +419,85 @@ let dashData = null, parcelamentosAtivos = [];
 let tipoSelecionado = 'À vista', parcelamentoSelecionado = null;
 let anoAtual, mesAtual;
 let sliderCurrent = 0;
+let sessionToken = null;
+
+// ============================================================
+// PIN
+// ============================================================
+let pinBuffer = '';
+
+function pinDigit(d) {
+  if (pinBuffer.length >= 6) return;
+  pinBuffer += d;
+  atualizarDots(false);
+  if (pinBuffer.length === 6) setTimeout(submeterPin, 120);
+}
+
+function pinDel() {
+  pinBuffer = pinBuffer.slice(0, -1);
+  atualizarDots(false);
+  document.getElementById('pinErroMsg').textContent = '';
+}
+
+function atualizarDots(erro) {
+  for (let i = 0; i < 6; i++) {
+    const dot = document.getElementById('pd' + i);
+    dot.classList.toggle('filled', i < pinBuffer.length && !erro);
+    dot.classList.toggle('erro', erro);
+  }
+}
+
+async function submeterPin() {
+  try {
+    const url = new URL(API_URL);
+    url.searchParams.set('action', 'login');
+    url.searchParams.set('pin', pinBuffer);
+    const r = await fetch(url.toString());
+    const d = await r.json();
+    if (d.ok) {
+      sessionToken = d.token;
+      sessionStorage.setItem('ffcc_token', sessionToken);
+      document.getElementById('pinScreen').classList.add('hide');
+      iniciarApp();
+    } else {
+      atualizarDots(true);
+      document.getElementById('pinErroMsg').textContent = 'PIN incorreto. Tente novamente.';
+      setTimeout(() => { pinBuffer = ''; atualizarDots(false); document.getElementById('pinErroMsg').textContent = ''; }, 1200);
+    }
+  } catch(e) {
+    document.getElementById('pinErroMsg').textContent = 'Erro de conexão.';
+    setTimeout(() => { pinBuffer = ''; atualizarDots(false); document.getElementById('pinErroMsg').textContent = ''; }, 1500);
+  }
+}
 
 // ============================================================
 // INIT
 // ============================================================
 window.onload = function() {
   if (!API_URL || API_URL === 'COLE_SUA_URL_AQUI') {
+    document.getElementById('pinScreen').classList.add('hide');
     document.getElementById('panelResumo').innerHTML =
-      '<div class="config-aviso"><strong>⚙️ Configuração necessária</strong>Abra o arquivo Index.html e substitua <code>COLE_SUA_URL_AQUI</code> pela URL do seu Apps Script.</div>';
+      '<div class="config-aviso"><strong>⚙️ Configuração necessária</strong>Abra o arquivo index.html e substitua <code>COLE_SUA_URL_AQUI</code> pela URL do seu Apps Script.</div>';
     return;
   }
+  // Verifica se já tem token válido na sessão
+  const tokenSalvo = sessionStorage.getItem('ffcc_token');
+  if (tokenSalvo) {
+    sessionToken = tokenSalvo;
+    document.getElementById('pinScreen').classList.add('hide');
+    iniciarApp();
+  }
+  // Senão, a tela de PIN já está visível por padrão
+};
+
+function iniciarApp() {
   const hoje = new Date();
   anoAtual = hoje.getFullYear();
   mesAtual = MESES[hoje.getMonth()];
   popularSelectsMes();
   popularFormMes();
   carregarDashboard();
-};
+}
 
 function popularSelectsMes() {
   const anoSel = document.getElementById('anoSelect');
@@ -425,17 +542,22 @@ function popularFormMes() {
 async function apiGet(params) {
   const url = new URL(API_URL);
   Object.entries(params).forEach(([k,v]) => url.searchParams.set(k, v));
+  if (sessionToken) url.searchParams.set('token', sessionToken);
   const r = await fetch(url.toString());
-  return r.json();
+  const d = await r.json();
+  if (d.erro === 'unauthorized') { sessionStorage.removeItem('ffcc_token'); location.reload(); }
+  return d;
 }
 
 async function apiPost(body) {
   const r = await fetch(API_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain' },
-    body: JSON.stringify(body)
+    body: JSON.stringify({ ...body, token: sessionToken })
   });
-  return r.json();
+  const d = await r.json();
+  if (d.erro === 'unauthorized') { sessionStorage.removeItem('ffcc_token'); location.reload(); }
+  return d;
 }
 
 // ============================================================
