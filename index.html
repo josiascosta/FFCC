@@ -150,6 +150,8 @@
 
   /* HISTÓRICO */
   .historico-bar-wrap { display: flex; align-items: flex-end; justify-content: space-between; height: 110px; gap: 3px; padding-bottom: 4px; position: relative; margin-bottom: 4px; }
+  .historico-bar-wrap.scroll { justify-content: flex-start; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .historico-bar-wrap.scroll .hist-col { flex: 0 0 30px; }
   .hist-col { display: flex; flex-direction: column; align-items: center; flex: 1; height: 100%; justify-content: flex-end; gap: 3px; cursor: pointer; }
   .hist-bar { width: 100%; border-radius: 4px 4px 0 0; min-height: 3px; background: var(--indigo); }
   .hist-bar.acima { background: var(--red); }
@@ -287,7 +289,7 @@
     <div class="dash-tabs">
       <button class="dash-tab active" onclick="switchDashTab('resumo',this)">Resumo</button>
       <button class="dash-tab" onclick="switchDashTab('categorias',this)">Categorias</button>
-      <button class="dash-tab" onclick="switchDashTab('historico',this)">Histórico</button>
+      <button class="dash-tab" id="tabHistorico" onclick="switchDashTab('historico',this)">Histórico</button>
     </div>
     <div id="panelResumo"    class="dash-panel active"><div class="loading"><div class="spinner"></div> Carregando...</div></div>
     <div id="panelCategorias" class="dash-panel"><div class="loading"><div class="spinner"></div> Carregando...</div></div>
@@ -603,6 +605,35 @@ async function carregarDashboard() {
 }
 
 // ============================================================
+// COMPARAÇÃO COM MÊS ANTERIOR
+// ============================================================
+function mesAnterior(ano, mes) {
+  const idx = MESES.indexOf(mes);
+  return idx === 0 ? { ano: ano - 1, mes: MESES[11] } : { ano, mes: MESES[idx - 1] };
+}
+
+async function carregarVariacaoMesAnterior() {
+  const wrap = document.getElementById('varMesAnteriorWrap');
+  if (!wrap) return;
+  const { ano, mes } = mesAnterior(anoAtual, mesAtual);
+  try {
+    const dd = await apiGet({ action: 'dashboard', ano, mes });
+    if (!dd.ok) { wrap.innerHTML = ''; return; }
+    const anteriorTotal = dd.totalMes || 0;
+    const atualTotal = dashData.totalMes || 0;
+    const diff = atualTotal - anteriorTotal;
+    const label = `${mes.substring(0,3)}/${String(ano).slice(-2)}`;
+    let texto, cor;
+    if (diff > 0) { texto = `▲ ${fmt(diff)} a mais`; cor = 'var(--red)'; }
+    else if (diff < 0) { texto = `▼ ${fmt(Math.abs(diff))} a menos`; cor = 'var(--green)'; }
+    else { texto = 'Igual ao mês anterior'; cor = 'var(--text-muted)'; }
+    wrap.innerHTML = `<div class="saldo-item-label">Vs. ${label}</div><div class="saldo-item-valor" style="color:${cor}">${texto}</div>`;
+  } catch(e) {
+    wrap.innerHTML = '';
+  }
+}
+
+// ============================================================
 // RENDER RESUMO
 // ============================================================
 function renderResumo() {
@@ -616,8 +647,7 @@ function renderResumo() {
       <div class="saldo-grid">
         <div class="saldo-item"><div class="saldo-item-label">Total gasto</div><div class="saldo-item-valor">${fmt(d.totalMes)}</div></div>
         <div class="saldo-item"><div class="saldo-item-label">Contribuição</div><div class="saldo-item-valor">${fmt(d.contribuicao)}</div></div>
-        <div class="saldo-item"><div class="saldo-item-label">Família</div><div class="saldo-item-valor">${fmt(d.totalFamilia)}</div></div>
-        <div class="saldo-item"><div class="saldo-item-label">Carol</div><div class="saldo-item-valor">${fmt(d.totalCarol)}</div></div>
+        <div class="saldo-item" style="grid-column:1 / -1" id="varMesAnteriorWrap"></div>
       </div>
     </div>`;
 
@@ -656,7 +686,7 @@ function renderResumo() {
       const tag = dep.categoria === 'Moradia' ? `<span class="tag tag-moradia">Moradia</span>`
                 : dep.categoria === 'Apartamento' ? `<span class="tag tag-apartamento">Apart.</span>` : '';
       const parc = dep.parcelamento ? ` · ${dep.parcelamento}` : '';
-      html += `<div class="despesa-item">
+      html += `<div class="despesa-item" style="cursor:pointer" onclick="abrirHistoricoDespesa('${nomeBaseDespesa(dep.nome).replace(/'/g,"\\'")}')">
         <div class="despesa-dot" style="background:${cor}"></div>
         <div class="despesa-info"><div class="despesa-nome">${dep.nome}${tag}</div><div class="despesa-meta">${dep.responsavel}${parc}</div></div>
         <div class="despesa-valor">${fmt(dep.valor)}</div>
@@ -669,6 +699,7 @@ function renderResumo() {
 
   document.getElementById('panelResumo').innerHTML = html;
   initSlider();
+  carregarVariacaoMesAnterior();
 }
 
 // ============================================================
@@ -682,13 +713,13 @@ function renderCategorias() {
   let html = `<div class="card"><div class="pizza-container"><canvas id="pizzaCanvas" width="200" height="200"></canvas><div class="legenda">`;
   cats.forEach(([cat,val]) => {
     const cor = CAT_CORES[cat] || CAT_CORES['Outros'];
-    html += `<div class="legenda-item">
+    html += `<div class="legenda-item" style="cursor:pointer" onclick="toggleCategoriaDetalhe('${cat.replace(/'/g,"\\'")}')">
       <div class="legenda-left"><div class="legenda-dot" style="background:${cor}"></div>
         <div><div class="legenda-nome">${cat}</div><div class="legenda-pct">${((val/total)*100).toFixed(1)}%</div></div>
       </div><div class="legenda-valor">${fmt(val)}</div>
     </div>`;
   });
-  html += `</div></div></div>`;
+  html += `</div></div><div id="catDrill"></div></div>`;
   document.getElementById('panelCategorias').innerHTML = html;
   requestAnimationFrame(() => {
     const canvas = document.getElementById('pizzaCanvas'); if (!canvas) return;
@@ -710,6 +741,157 @@ function renderCategorias() {
       angle += slice;
     });
   });
+}
+
+// ============================================================
+// DETALHE DE CATEGORIA (drill-down por despesa)
+// ============================================================
+function toggleCategoriaDetalhe(cat) {
+  const wrap = document.getElementById('catDrill');
+  if (!wrap) return;
+  if (wrap.dataset.cat === cat) { wrap.innerHTML = ''; wrap.dataset.cat = ''; return; }
+  wrap.dataset.cat = cat;
+  const lista = (dashData.despesas || []).filter(dep => dep.categoria === cat);
+  if (!lista.length) {
+    wrap.innerHTML = `<div class="hist-drill"><div class="empty" style="padding:12px 0">Sem despesas em ${cat} neste mês.</div></div>`;
+    return;
+  }
+  const totalCat = lista.reduce((s,dep) => s + dep.valor, 0);
+  let html = `<div class="hist-drill"><div class="hist-drill-header"><div class="hist-drill-title">${cat}</div><div class="hist-drill-total">${fmt(totalCat)}</div></div>`;
+  lista.forEach(dep => {
+    const cor = CAT_CORES[dep.categoria] || CAT_CORES['Outros'];
+    const parc = dep.parcelamento ? ` · ${dep.parcelamento}` : '';
+    html += `<div class="despesa-item" style="cursor:pointer" onclick="abrirHistoricoDespesa('${nomeBaseDespesa(dep.nome).replace(/'/g,"\\'")}')">
+      <div class="despesa-dot" style="background:${cor}"></div>
+      <div class="despesa-info"><div class="despesa-nome">${dep.nome}</div><div class="despesa-meta">${dep.responsavel}${parc}</div></div>
+      <div class="despesa-valor">${fmt(dep.valor)}</div>
+    </div>`;
+  });
+  html += `</div>`;
+  wrap.innerHTML = html;
+}
+
+// ============================================================
+// HISTÓRICO POR DESPESA ESPECÍFICA
+// ============================================================
+function nomeBaseDespesa(nome) {
+  return (nome || '').replace(/\s+\d+\/\d+\s*$/, '').trim();
+}
+
+function abrirHistoricoDespesa(nomeBase) {
+  const btn = document.getElementById('tabHistorico');
+  if (btn) switchDashTab('historico', btn);
+  renderHistoricoDespesa(nomeBase, false);
+}
+
+function voltarHistoricoGeral() {
+  renderHistorico();
+}
+
+const ANO_INICIO_APP = 2022;
+
+function gerarRangeMesesCompleto() {
+  const range = [];
+  for (let ano = ANO_INICIO_APP; ano <= anoAtual; ano++) {
+    const idxFim = (ano === anoAtual) ? MESES.indexOf(mesAtual) : 11;
+    for (let idxMes = 0; idxMes <= idxFim; idxMes++) {
+      const mes = MESES[idxMes];
+      const label = mes.substring(0,3).toLowerCase() + '/' + String(ano).slice(-2);
+      range.push({ ano, mes, label });
+    }
+  }
+  return range;
+}
+
+async function renderHistoricoDespesa(nomeBase, completo) {
+  const panel = document.getElementById('panelHistorico');
+  const meses = completo ? gerarRangeMesesCompleto() : (dashData.historico || []).slice();
+  const titulo = `Histórico — ${nomeBase}`;
+  if (!meses.length) {
+    panel.innerHTML = `<div class="card"><div class="section-title">${titulo}</div><div class="empty">Sem histórico disponível.</div>
+      <button class="btn-secondary" onclick="voltarHistoricoGeral()">← Voltar ao histórico geral</button></div>`;
+    return;
+  }
+  panel.innerHTML = `<div class="card"><div class="section-title">${titulo}</div><div class="loading"><div class="spinner"></div> Carregando${completo ? ' histórico completo' : ''}...</div></div>`;
+  try {
+    let valores = await Promise.all(meses.map(async h => {
+      let despesas;
+      if (h.ano === anoAtual && h.mes === mesAtual && dashData.despesas) {
+        despesas = dashData.despesas;
+      } else {
+        const dd = await apiGet({ action: 'dashboard', ano: h.ano, mes: h.mes });
+        despesas = (dd.ok && dd.despesas) ? dd.despesas : [];
+      }
+      const totalMes = despesas
+        .filter(dep => nomeBaseDespesa(dep.nome) === nomeBase)
+        .reduce((s, dep) => s + dep.valor, 0);
+      return { label: h.label, total: totalMes };
+    }));
+
+    if (completo) {
+      const primeiroComValor = valores.findIndex(v => v.total > 0);
+      if (primeiroComValor > 0) valores = valores.slice(primeiroComValor);
+    }
+
+    const totalPeriodo = valores.reduce((s,v) => s + v.total, 0);
+    const maxVal = Math.max(...valores.map(v => v.total), 1) * 1.1;
+    const maxValTabela = Math.max(...valores.map(v => v.total), 1);
+    const periodoNota = completo
+      ? `Histórico completo — desde ${valores[0].label}`
+      : `Mostrando os últimos 12 meses`;
+    const periodoBotao = completo
+      ? `<button class="btn-secondary" onclick="renderHistoricoDespesa('${nomeBase.replace(/'/g,"\\'")}', false)">Ver só últimos 12 meses</button>`
+      : `<button class="btn-secondary" onclick="renderHistoricoDespesa('${nomeBase.replace(/'/g,"\\'")}', true)">Ver histórico completo</button>`;
+    const scrollavel = valores.length > 12;
+    let html = `<div class="card"><div class="section-title">${titulo}</div>
+      <div class="empty" style="padding:0 0 10px;font-size:12px">${periodoNota}</div>
+      <div class="historico-bar-wrap${scrollavel ? ' scroll' : ''}" id="histDespesaWrap">`;
+    valores.forEach(v => {
+      const pct = v.total > 0 ? Math.min((v.total/maxVal)*100,100) : 0;
+      html += `<div class="hist-col">
+        <div class="hist-bar" style="height:${pct}%"></div>
+        <div class="hist-label">${v.label}</div>
+      </div>`;
+    });
+    html += `</div>`;
+    if (totalPeriodo === 0) {
+      html += `<div class="empty" style="padding:12px 0">Nenhum lançamento de "${nomeBase}" ${completo ? 'encontrado' : 'nos últimos 12 meses'}.</div>`;
+    } else {
+      html += `<div style="margin-top:14px;border-top:1px solid var(--border);padding-top:10px">`;
+      valores.forEach((v,i) => {
+        let variacaoHtml = '';
+        if (i > 0) {
+          const variacao = v.total - valores[i-1].total;
+          if (variacao > 0) {
+            variacaoHtml = `<span style="font-size:11px;font-weight:700;color:var(--red)">▲ ${fmt(variacao)}</span>`;
+          } else if (variacao < 0) {
+            variacaoHtml = `<span style="font-size:11px;font-weight:700;color:var(--green)">▼ ${fmt(Math.abs(variacao))}</span>`;
+          } else {
+            variacaoHtml = `<span style="font-size:11px;font-weight:600;color:var(--text-muted)">–</span>`;
+          }
+        }
+        html += `<div class="hbar-item">
+          <div class="hbar-top">
+            <div class="hbar-label">${v.label}</div>
+            <div style="display:flex;align-items:center;gap:8px">${variacaoHtml}<div class="hbar-valor">${fmt(v.total)}</div></div>
+          </div>
+          <div class="hbar-bg"><div class="hbar-fill" style="width:${Math.round((v.total/maxValTabela)*100)}%;background:var(--indigo)"></div></div>
+        </div>`;
+      });
+      html += `</div>`;
+    }
+    html += `${periodoBotao}<button class="btn-secondary" onclick="voltarHistoricoGeral()">← Voltar ao histórico geral</button></div>`;
+    panel.innerHTML = html;
+    if (scrollavel) {
+      requestAnimationFrame(() => {
+        const wrap = document.getElementById('histDespesaWrap');
+        if (wrap) wrap.scrollLeft = wrap.scrollWidth;
+      });
+    }
+  } catch(e) {
+    panel.innerHTML = `<div class="card"><div class="section-title">${titulo}</div><div class="empty">Erro ao carregar: ${e.message}</div>
+      <button class="btn-secondary" onclick="voltarHistoricoGeral()">← Voltar ao histórico geral</button></div>`;
+  }
 }
 
 // ============================================================
