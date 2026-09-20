@@ -30,8 +30,15 @@ Este arquivo guarda os combinados de como Josias e o Claude trabalham juntos nes
 - `gh` autenticado como usuário GitHub `josiascosta`
 - Identidade de commit: nome `josiascosta`, e-mail `<id>+josiascosta@users.noreply.github.com` (noreply do GitHub, não expõe e-mail real)
 - Clone local: `C:\Users\Josias\Documents\Projetos\FFCC`
-- Preview local: `python -m http.server 8080` rodando na pasta do repo — acessar via `http://localhost:8080` no PC. Acesso pelo celular na mesma Wi-Fi ainda pendente de configurar (precisa do IP local da máquina + liberar porta no firewall — combinar com Josias antes de mexer no firewall)
+- Preview local: `python -m http.server 8080` rodando na pasta do repo — acessar via `http://localhost:8080` no PC. **Esse servidor não persiste entre sessões** — precisa ser reiniciado (`python -m http.server 8080` na pasta do repo) no começo de cada nova sessão de trabalho, antes de testar qualquer mudança. Acesso pelo celular na mesma Wi-Fi ainda pendente de configurar (precisa do IP local da máquina + liberar porta no firewall — combinar com Josias antes de mexer no firewall)
 - Conexão MCP do Google Drive/Sheets está quebrada (`deleted_client`) — não dá pra ler a planilha/Apps Script diretamente por enquanto
+
+## Estado atual (última atualização: 2026-09-20)
+
+- Repositório local e GitHub sincronizados, ambos em `c24c050` (versão v1.5), branch `main`, working tree limpo
+- Histórias implementadas até agora: 10.1 a 10.7 (ver `PRD.md` seção 10) — drill-down de categoria (Categorias e Histórico), histórico por despesa específica e por categoria inteira (com tabela, variação, total do período e histórico completo com scroll), navegação Resumo→Histórico, card de saldo simplificado com comparação vs. mês anterior
+- Nada pendente de commit/push no momento
+- Próxima sessão: reler este arquivo + `CHANGELOG.md` (seção mais recente) pra retomar o contexto rapidamente
 
 ## Mudanças no front não exigem mexer no backend
 
