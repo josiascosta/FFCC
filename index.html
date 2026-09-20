@@ -746,15 +746,9 @@ function renderCategorias() {
 // ============================================================
 // DETALHE DE CATEGORIA (drill-down por despesa)
 // ============================================================
-function toggleCategoriaDetalhe(cat) {
-  const wrap = document.getElementById('catDrill');
-  if (!wrap) return;
-  if (wrap.dataset.cat === cat) { wrap.innerHTML = ''; wrap.dataset.cat = ''; return; }
-  wrap.dataset.cat = cat;
-  const lista = (dashData.despesas || []).filter(dep => dep.categoria === cat);
+function despesasHtmlPorCategoria(lista, cat) {
   if (!lista.length) {
-    wrap.innerHTML = `<div class="hist-drill"><div class="empty" style="padding:12px 0">Sem despesas em ${cat} neste mês.</div></div>`;
-    return;
+    return `<div class="hist-drill"><div class="empty" style="padding:12px 0">Sem despesas em ${cat} neste mês.</div></div>`;
   }
   const totalCat = lista.reduce((s,dep) => s + dep.valor, 0);
   let html = `<div class="hist-drill"><div class="hist-drill-header"><div class="hist-drill-title">${cat}</div><div class="hist-drill-total">${fmt(totalCat)}</div></div>`;
@@ -767,8 +761,28 @@ function toggleCategoriaDetalhe(cat) {
       <div class="despesa-valor">${fmt(dep.valor)}</div>
     </div>`;
   });
-  html += `</div>`;
-  wrap.innerHTML = html;
+  html += `<button class="btn-secondary" style="margin-top:6px" onclick="abrirHistoricoCategoria('${cat.replace(/'/g,"\\'")}')">Ver histórico de ${cat}</button>`;
+  return html;
+}
+
+function toggleCategoriaDetalhe(cat) {
+  const wrap = document.getElementById('catDrill');
+  if (!wrap) return;
+  if (wrap.dataset.cat === cat) { wrap.innerHTML = ''; wrap.dataset.cat = ''; return; }
+  wrap.dataset.cat = cat;
+  const lista = (dashData.despesas || []).filter(dep => dep.categoria === cat);
+  wrap.innerHTML = despesasHtmlPorCategoria(lista, cat);
+}
+
+let histDrillDespesas = [];
+
+function toggleHistDrillCategoria(cat) {
+  const wrap = document.getElementById('histDrillCatDetail');
+  if (!wrap) return;
+  if (wrap.dataset.cat === cat) { wrap.innerHTML = ''; wrap.dataset.cat = ''; return; }
+  wrap.dataset.cat = cat;
+  const lista = histDrillDespesas.filter(dep => dep.categoria === cat);
+  wrap.innerHTML = despesasHtmlPorCategoria(lista, cat);
 }
 
 // ============================================================
@@ -781,7 +795,13 @@ function nomeBaseDespesa(nome) {
 function abrirHistoricoDespesa(nomeBase) {
   const btn = document.getElementById('tabHistorico');
   if (btn) switchDashTab('historico', btn);
-  renderHistoricoDespesa(nomeBase, false);
+  renderHistoricoAgregado('despesa', nomeBase, false);
+}
+
+function abrirHistoricoCategoria(cat) {
+  const btn = document.getElementById('tabHistorico');
+  if (btn) switchDashTab('historico', btn);
+  renderHistoricoAgregado('categoria', cat, false);
 }
 
 function voltarHistoricoGeral() {
@@ -803,10 +823,13 @@ function gerarRangeMesesCompleto() {
   return range;
 }
 
-async function renderHistoricoDespesa(nomeBase, completo) {
+async function renderHistoricoAgregado(tipo, chave, completo) {
   const panel = document.getElementById('panelHistorico');
   const meses = completo ? gerarRangeMesesCompleto() : (dashData.historico || []).slice();
-  const titulo = `Histórico — ${nomeBase}`;
+  const titulo = `Histórico — ${chave}`;
+  const filtro = tipo === 'categoria'
+    ? dep => dep.categoria === chave
+    : dep => nomeBaseDespesa(dep.nome) === chave;
   if (!meses.length) {
     panel.innerHTML = `<div class="card"><div class="section-title">${titulo}</div><div class="empty">Sem histórico disponível.</div>
       <button class="btn-secondary" onclick="voltarHistoricoGeral()">← Voltar ao histórico geral</button></div>`;
@@ -823,7 +846,7 @@ async function renderHistoricoDespesa(nomeBase, completo) {
         despesas = (dd.ok && dd.despesas) ? dd.despesas : [];
       }
       const totalMes = despesas
-        .filter(dep => nomeBaseDespesa(dep.nome) === nomeBase)
+        .filter(filtro)
         .reduce((s, dep) => s + dep.valor, 0);
       return { label: h.label, total: totalMes };
     }));
@@ -839,12 +862,16 @@ async function renderHistoricoDespesa(nomeBase, completo) {
     const periodoNota = completo
       ? `Histórico completo — desde ${valores[0].label}`
       : `Mostrando os últimos 12 meses`;
+    const chaveEsc = chave.replace(/'/g,"\\'");
     const periodoBotao = completo
-      ? `<button class="btn-secondary" onclick="renderHistoricoDespesa('${nomeBase.replace(/'/g,"\\'")}', false)">Ver só últimos 12 meses</button>`
-      : `<button class="btn-secondary" onclick="renderHistoricoDespesa('${nomeBase.replace(/'/g,"\\'")}', true)">Ver histórico completo</button>`;
+      ? `<button class="btn-secondary" onclick="renderHistoricoAgregado('${tipo}','${chaveEsc}', false)">Ver só últimos 12 meses</button>`
+      : `<button class="btn-secondary" onclick="renderHistoricoAgregado('${tipo}','${chaveEsc}', true)">Ver histórico completo</button>`;
     const scrollavel = valores.length > 12;
     let html = `<div class="card"><div class="section-title">${titulo}</div>
-      <div class="empty" style="padding:0 0 10px;font-size:12px">${periodoNota}</div>
+      <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px">
+        <div class="empty" style="padding:0;font-size:12px">${periodoNota}</div>
+        <div style="font-size:13px;font-weight:800;color:var(--indigo)">Total: ${fmt(totalPeriodo)}</div>
+      </div>
       <div class="historico-bar-wrap${scrollavel ? ' scroll' : ''}" id="histDespesaWrap">`;
     valores.forEach(v => {
       const pct = v.total > 0 ? Math.min((v.total/maxVal)*100,100) : 0;
@@ -855,7 +882,7 @@ async function renderHistoricoDespesa(nomeBase, completo) {
     });
     html += `</div>`;
     if (totalPeriodo === 0) {
-      html += `<div class="empty" style="padding:12px 0">Nenhum lançamento de "${nomeBase}" ${completo ? 'encontrado' : 'nos últimos 12 meses'}.</div>`;
+      html += `<div class="empty" style="padding:12px 0">Nenhum lançamento de "${chave}" ${completo ? 'encontrado' : 'nos últimos 12 meses'}.</div>`;
     } else {
       html += `<div style="margin-top:14px;border-top:1px solid var(--border);padding-top:10px">`;
       valores.forEach((v,i) => {
@@ -931,18 +958,19 @@ async function drillHistorico(idx) {
   try {
     const dd = await apiGet({ action: 'dashboard', ano: h.ano, mes: h.mes });
     if (!dd.ok) throw new Error(dd.erro);
+    histDrillDespesas = dd.despesas || [];
     const cats = Object.entries(dd.porCategoria || {}).sort((a,b) => b[1]-a[1]);
     const total = cats.reduce((s,[,v]) => s+v, 0);
     const maxCat = cats.length ? cats[0][1] : 1;
     let html = `<div class="hist-drill"><div class="hist-drill-header"><div class="hist-drill-title">${h.mes} ${h.ano}</div><div class="hist-drill-total">${fmt(total)}</div></div>`;
     cats.forEach(([cat,val]) => {
       const cor = CAT_CORES[cat] || CAT_CORES['Outros'];
-      html += `<div class="hbar-item">
+      html += `<div class="hbar-item" style="cursor:pointer" onclick="toggleHistDrillCategoria('${cat.replace(/'/g,"\\'")}')">
         <div class="hbar-top"><div class="hbar-label">${cat}</div><div class="hbar-valor">${fmt(val)}</div></div>
         <div class="hbar-bg"><div class="hbar-fill" style="width:${Math.round((val/maxCat)*100)}%;background:${cor}"></div></div>
       </div>`;
     });
-    html += `</div>`;
+    html += `<div id="histDrillCatDetail"></div></div>`;
     document.getElementById('histDrill').innerHTML = html;
   } catch(e) {
     document.getElementById('histDrill').innerHTML = `<div class="hist-drill"><div class="empty">Erro: ${e.message}</div></div>`;

@@ -281,6 +281,37 @@ O app estará pronto quando:
 - Se não houver dado do mês anterior (ex: primeiro mês de uso do app), o item some ou mostra estado vazio, sem quebrar a tela
 - O resumo continua carregando normalmente mesmo enquanto a comparação com o mês anterior ainda está sendo buscada em segundo plano
 
+### 10.5 História — Detalhar despesas de uma categoria a partir do Histórico mensal
+
+**Status:** ✅ Aprovado por Josias em 20/09/2026.
+
+> Como Josias/Carol, quero que ao clicar num mês no gráfico de Histórico e ver o detalhamento por categoria, eu possa clicar numa categoria (ex: Apartamento, Moradia) pra ver as despesas daquele mês naquela categoria — e a partir daí, clicar numa despesa pra ver o histórico dela (mesmo comportamento já existente no Resumo e na aba Categorias).
+
+**Critérios de aceitação:**
+- Ao detalhar um mês no Histórico (clique na barra), cada categoria listada é clicável e abre a lista de despesas daquele mês/categoria
+- Cada despesa dessa lista é clicável e leva pro histórico mês a mês dela (mesmo comportamento já existente na história 10.3)
+- Mesmo padrão visual já usado no drill-down de categoria da história 10.1
+
+### 10.6 História — Total no período no histórico de uma despesa
+
+**Status:** ✅ Aprovado por Josias em 20/09/2026.
+
+> Como Josias/Carol, ao ver o histórico de uma despesa específica (ex: Aluguel), quero ver o valor total gasto naquela despesa no período mostrado (últimos 12 meses ou histórico completo), pra saber o total acumulado sem precisar somar manualmente.
+
+**Critérios de aceitação:**
+- O total do período é exibido de forma destacada, próximo ao aviso de período (12 meses / completo)
+- O total se recalcula corretamente ao alternar entre "últimos 12 meses" e "histórico completo"
+
+### 10.7 História — Histórico mês a mês de uma categoria inteira
+
+**Status:** ✅ Aprovado por Josias em 20/09/2026.
+
+> Como Josias/Carol, ao ver as despesas de uma categoria (seja na aba Categorias ou no drill-down de um mês no Histórico), quero também poder ver o histórico mês a mês do total gasto naquela categoria (ex: "quanto venho gastando com Apartamento por mês"), não só o detalhe de um mês específico.
+
+**Critérios de aceitação:**
+- Na lista de despesas de uma categoria (em qualquer lugar que ela apareça — Categorias ou Histórico), tem um botão "Ver histórico de [categoria]"
+- Esse histórico usa o mesmo padrão já existente na história 10.2/10.6 (gráfico + tabela com variação + total no período + botão de histórico completo), mas somando todas as despesas da categoria em vez de uma despesa específica
+
 ---
 
 *Este documento está sujeito à aprovação de Josias antes do início do desenvolvimento.*

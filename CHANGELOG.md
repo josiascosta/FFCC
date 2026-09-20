@@ -10,6 +10,21 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/), ada
 
 _Nada pendente no momento._
 
+## [1.5] - 2026-09-20
+
+### Adicionado
+
+- **Drill-down de categoria a partir do Histórico mensal.** Ao clicar num mês no gráfico de Histórico e ver o detalhamento por categoria, agora dá pra clicar numa categoria (ex: Apartamento, Moradia) e ver as despesas daquele mês naquela categoria — e a partir daí, clicar numa despesa pra ver o histórico dela. Mesmo comportamento que já existia na aba Categorias e no Resumo, agora também disponível aqui.
+  **Problema que resolve:** o detalhamento de um mês no Histórico só mostrava o total por categoria, sem forma de saber quais despesas específicas compunham aquele valor naquele mês, nem de navegar daí pro histórico de uma despesa.
+
+- **Total no período no histórico de uma despesa.** Ao ver o histórico de uma despesa específica (ex: Aluguel), agora aparece o valor total gasto naquela despesa no período mostrado (últimos 12 meses ou histórico completo), ao lado do aviso de período.
+  **Problema que resolve:** não dava pra saber o total acumulado de uma despesa ao longo do tempo sem somar os valores manualmente na tabela.
+
+- **Histórico mês a mês de uma categoria inteira.** Em qualquer lugar que a lista de despesas de uma categoria apareça (aba Categorias ou drill-down do Histórico), agora tem um botão "Ver histórico de [categoria]" que mostra a evolução mês a mês do total gasto naquela categoria inteira — com o mesmo padrão já usado no histórico por despesa (gráfico, tabela com variação, total do período, histórico completo).
+  **Problema que resolve:** só dava pra ver o histórico de uma despesa isolada (ex: Luz) ou o total de uma categoria num único mês — não havia como acompanhar a tendência de uma categoria completa (ex: "quanto venho gastando com Apartamento por mês") ao longo do tempo.
+
+---
+
 ## [1.4] - 2026-09-19
 
 ### Adicionado
